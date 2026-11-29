@@ -1,12 +1,169 @@
 <!DOCTYPE html>
-<html>
+<html lang="hi">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Steno Practice</title>
+<title>Steno Typing Practice</title>
+<style>
+body{font-family:Arial,sans-serif;max-width:800px;margin:0 auto;padding:16px;background:#f4f6f8;color:#222}
+h1{text-align:center}
+.card{background:#fff;padding:16px;border-radius:10px;margin-bottom:16px;box-shadow:0 1px 4px rgba(0,0,0,.1)}
+select,button{font-size:16px;padding:8px 12px;margin:4px}
+#target{font-size:26px;line-height:1.8;letter-spacing:1px;word-wrap:break-word}
+#target span.ok{color:green}
+#target span.bad{color:red;background:#fdd}
+#target span.cur{background:#ffe08a}
+textarea{width:100%;height:110px;font-size:22px;box-sizing:border-box}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:18px}
+.stats div{background:#eef2f7;padding:10px;border-radius:8px}
+#result{display:none}
+.pass{color:green;font-weight:bold}
+.fail{color:red;font-weight:bold}
+</style>
 </head>
 <body>
-<h1>Steno Practice</h1>
-<p>Coming soon: free SSC steno dictation practice with accuracy checker.</p>
+<h1>Steno Typing Practice</h1>
+
+<div class="card">
+<label>Language: </label>
+<select id="lang" onchange="loadLessons()">
+<option value="en">English</option>
+<option value="hi">Hindi (Remington Gail/Mangal)</option>
+</select>
+<label> Lesson: </label>
+<select id="lesson" onchange="startLesson()"></select>
+<p id="lockmsg"></p>
+</div>
+
+<div class="card">
+<div id="target"></div>
+</div>
+
+<div class="card">
+<textarea id="input" placeholder="यहाँ टाइप कीजिए / Type here" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+<button onclick="finishLesson()">Finish / पूरा करें</button>
+<button onclick="startLesson()">Restart / दोबारा</button>
+</div>
+
+<div class="card" id="result">
+<h2>Result / नतीजा</h2>
+<div class="stats">
+<div>Total typed: <b id="rTotal">0</b></div>
+<div>Errors: <b id="rErr">0</b></div>
+<div>Backspace: <b id="rBack">0</b></div>
+<div>Accuracy: <b id="rAcc">0</b>%</div>
+</div>
+<p id="rMsg"></p>
+</div>
+
+<script>
+var lessons={
+ en:[
+  {name:'Lesson 1: Home row',text:'asdf jkl; asdf jkl; fdsa ;lkj fjfj dkdk slsl a;a; asdf jkl;'},
+  {name:'Lesson 2: Home row words',text:'sad dad fall flask salad ask lad dads falls flasks'},
+  {name:'Lesson 3: Top row',text:'qwer uiop qwer uiop type write power quite quiet tower'},
+  {name:'Lesson 4: Bottom row',text:'zxcv nm,. zxcv nm,. cab van man zoom box calm number'},
+  {name:'Lesson 5: Words',text:'the quick brown fox jumps over the lazy dog near the river bank'},
+  {name:'Lesson 6: Paragraph',text:'Typing is a skill that improves with daily practice. Sit straight, look at the screen, and type with accuracy before speed.'}
+ ],
+ hi:[
+  {name:'पाठ 1: होम रो',text:'ा ि ी ु ू ा ि ी ु ू ाि ीु ूा िी ुू'},
+  {name:'पाठ 2: सरल अक्षर',text:'क म त र न व स ह प ल क म त र न व स ह प ल'},
+  {name:'पाठ 3: सरल शब्द',text:'कमल नमक रस पल वन तप सब हम तब कल मन'},
+  {name:'पाठ 4: वाक्य',text:'हम रोज अभ्यास करते हैं और सही टाइप करना सीखते हैं।'},
+  {name:'पाठ 5: अनुच्छेद',text:'टाइपिंग एक कौशल है जो रोज के अभ्यास से बेहतर होता है। पहले शुद्धता पर ध्यान दें, फिर गति बढ़ाएँ।'}
+ ]
+};
+var target='',backCount=0,started=false;
+
+function getUnlocked(lang){var v=localStorage.getItem('unlocked_'+lang);return v?parseInt(v):0;}
+function setUnlocked(lang,n){localStorage.setItem('unlocked_'+lang,n);}
+
+function loadLessons(){
+ var lang=document.getElementById('lang').value;
+ var sel=document.getElementById('lesson');
+ sel.innerHTML='';
+ var un=getUnlocked(lang);
+ lessons[lang].forEach(function(l,i){
+  var o=document.createElement('option');
+  o.value=i;
+  o.text=(i>un?'[Locked] ':'')+l.name;
+  if(i>un)o.disabled=true;
+  sel.appendChild(o);
+ });
+ sel.value=Math.min(un,lessons[lang].length-1);
+ startLesson();
+}
+
+function startLesson(){
+ var lang=document.getElementById('lang').value;
+ var i=parseInt(document.getElementById('lesson').value)||0;
+ target=lessons[lang][i].text;
+ backCount=0;
+ document.getElementById('input').value='';
+ document.getElementById('result').style.display='none';
+ document.getElementById('lockmsg').innerText='अगला पाठ तब खुलेगा जब Accuracy 90% से ऊपर होगी।';
+ render('');
+}
+
+function render(typed){
+ var h='';
+ for(var i=0;i<target.length;i++){
+  var c=target[i]===' '?'&nbsp;':target[i];
+  var cls='';
+  if(i<typed.length){cls=(typed[i]===target[i])?'ok':'bad';}
+  else if(i===typed.length){cls='cur';}
+  h+='<span class="'+cls+'">'+c+'</span>';
+ }
+ document.getElementById('target').innerHTML=h;
+}
+
+document.getElementById('input').addEventListener('input',function(e){
+ render(this.value);
+});
+document.getElementById('input').addEventListener('keydown',function(e){
+ if(e.key==='Backspace')backCount++;
+});
+
+function finishLesson(){
+ var typed=document.getElementById('input').value;
+ var total=typed.length;
+ var errors=0;
+ for(var i=0;i<total;i++){if(typed[i]!==target[i])errors++;}
+ if(total<target.length)errors+=(target.length-total);
+ var acc=target.length>0?Math.max(0,((target.length-errors)/target.length)*100):0;
+ acc=Math.round(acc*10)/10;
+ document.getElementById('rTotal').innerText=total;
+ document.getElementById('rErr').innerText=errors;
+ document.getElementById('rBack').innerText=backCount;
+ document.getElementById('rAcc').innerText=acc;
+ document.getElementById('result').style.display='block';
+ var lang=document.getElementById('lang').value;
+ var i2=parseInt(document.getElementById('lesson').value)||0;
+ var msg=document.getElementById('rMsg');
+ if(acc>90){
+  msg.className='pass';
+  if(i2+1<lessons[lang].length){
+   msg.innerText='बहुत बढ़िया! अगला पाठ खुल गया।';
+   if(i2+1>getUnlocked(lang))setUnlocked(lang,i2+1);
+   var keep=i2+1;
+   loadLessons();
+   document.getElementById('lesson').value=i2;
+   document.getElementById('result').style.display='block';
+   document.getElementById('rTotal').innerText=total;
+   document.getElementById('rErr').innerText=errors;
+   document.getElementById('rBack').innerText=backCount;
+   document.getElementById('rAcc').innerText=acc;
+   msg.className='pass';
+   msg.innerText='बहुत बढ़िया! अगला पाठ खुल गया।';
+  }else{msg.innerText='शाबाश! आपने सारे पाठ पूरे कर लिए।';}
+ }else{
+  msg.className='fail';
+  msg.innerText='Accuracy 90% से ऊपर चाहिए। इसी पाठ को दोबारा कीजिए।';
+ }
+}
+
+loadLessons();
+</script>
 </body>
 </html>
